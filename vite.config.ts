@@ -5,7 +5,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import siteConfiguration from './.figma/make/site.json'
-import { clinic, pageMeta } from './src/clinic-content'
+import { pageMeta } from './src/clinic-content'
+import { direction, localizedPath, pageTitle, translate } from './src/locale'
 
 
 // Vite config — https://vitejs.dev/config/
@@ -57,6 +58,7 @@ react(),
 // Emit a document for every route so direct links also work on directory-index static hosts.
 function dentoraRouteDocuments(): Plugin {
   const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const base = process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : '/'
   return {
     name: 'dentora-route-documents',
     apply: 'build',
@@ -64,15 +66,29 @@ function dentoraRouteDocuments(): Plugin {
     generateBundle(_options, bundle) {
       const shell = bundle['index.html']
       if (!shell || shell.type !== 'asset') return
+      const template = String(shell.source)
       for (const page of pageMeta) {
-        if (!page.path) continue
-        const title = escapeHtml(`${page.title} — ${clinic.name} ${clinic.descriptor}`)
-        const description = escapeHtml(page.description)
-        const source = String(shell.source)
-          .replace(/<title>.*?<\/title>/i, () => `<title>${title}</title>`)
-          .replace(/<meta\b[^>]*\bname="description"[^>]*>/i, () => `<meta name="description" content="${description}">`)
-          .replace(/<meta\b[^>]*\bproperty="og:title"[^>]*>/i, () => `<meta property="og:title" content="${title}">`)
-        this.emitFile({ type: 'asset', fileName: `${page.path}/index.html`, source })
+        const alternates = (['ar', 'en', 'x-default'] as const).map((code) => `<link rel="alternate" hreflang="${code}" href="${escapeHtml(localizedPath(base, code === 'en' ? 'en' : 'ar', page.path))}">`).join('\n')
+        for (const prefix of ['', 'ar', 'en'] as const) {
+          const language = prefix === 'en' ? 'en' : 'ar'
+          const title = escapeHtml(pageTitle(language, page.path, page.title))
+          const description = escapeHtml(translate(language, page.description))
+          const canonical = escapeHtml(localizedPath(base, language, page.path))
+          const source = template
+            .replace(/<html\b[^>]*>/i, () => `<html lang="${language}" dir="${direction(language)}">`)
+            .replace(/<title>.*?<\/title>/i, () => `<title>${title}</title>`)
+            .replace(/<meta\b[^>]*(?:name="description"|property="og:(?:title|description|locale)")[^>]*>\s*/gi, '')
+            .replace(/<\/head>/i, () => [
+              `<meta name="description" content="${description}">`,
+              `<meta property="og:title" content="${title}">`,
+              `<meta property="og:description" content="${description}">`,
+              `<meta property="og:locale" content="${language === 'ar' ? 'ar_EG' : 'en_US'}">`,
+              `<link rel="canonical" href="${canonical}">`, alternates, '</head>',
+            ].join('\n'))
+          const folder = [prefix, page.path].filter(Boolean).join('/')
+          if (folder) this.emitFile({ type: 'asset', fileName: `${folder}/index.html`, source })
+          else shell.source = source
+        }
       }
     },
   }
