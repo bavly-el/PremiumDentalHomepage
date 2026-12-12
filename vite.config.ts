@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import siteConfiguration from './.figma/make/site.json'
+import { clinic, pageMeta } from './src/clinic-content'
 
 
 // Vite config — https://vitejs.dev/config/
@@ -22,6 +23,7 @@ export default defineConfig(({ mode }) => {
 react(),
       tailwindcss(),
       figmaSiteConfiguration(siteConfiguration),
+      dentoraRouteDocuments(),
       figmaPublicDirSync(),
       figmaErrorOverlayReplay(),
       figmaMissedUpdateReload(),
@@ -51,6 +53,30 @@ react(),
     },
   }
 })
+
+// Emit a document for every route so direct links also work on directory-index static hosts.
+function dentoraRouteDocuments(): Plugin {
+  const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  return {
+    name: 'dentora-route-documents',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const shell = bundle['index.html']
+      if (!shell || shell.type !== 'asset') return
+      for (const page of pageMeta) {
+        if (!page.path) continue
+        const title = escapeHtml(`${page.title} — ${clinic.name} ${clinic.descriptor}`)
+        const description = escapeHtml(page.description)
+        const source = String(shell.source)
+          .replace(/<title>.*?<\/title>/i, () => `<title>${title}</title>`)
+          .replace(/<meta\b[^>]*\bname="description"[^>]*>/i, () => `<meta name="description" content="${description}">`)
+          .replace(/<meta\b[^>]*\bproperty="og:title"[^>]*>/i, () => `<meta property="og:title" content="${title}">`)
+        this.emitFile({ type: 'asset', fileName: `${page.path}/index.html`, source })
+      }
+    },
+  }
+}
 
 type FigmaSiteConfiguration = {
   title?: string
