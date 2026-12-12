@@ -1,11 +1,27 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap');
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'DM Sans', sans-serif;
+  --font-display: 'Playfair Display', Georgia, serif;
+  --color-navy: #142744;
+  --color-ink: #394c63;
+  --color-blue: #235fa8;
+  --color-mist: #eaf4ff;
+  --color-paper: #f7faff;
+  --color-line: #d8e5f1;
+}
 
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
   }
 
+  body { @apply bg-white text-navy; }
+  summary::-webkit-details-marker { display: none; }
+  ::selection { @apply bg-mist text-navy; }
   :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 2px;
