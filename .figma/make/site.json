@@ -1,1 +1,10 @@
-{}
+{
+  "description": "A premium dental clinic website showcasing treatments, dentists, and patient care, helping patients explore services and book appointments with confidence.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
